@@ -1,9 +1,9 @@
-use chrono::{DateTime, Utc};
 use http::{Request, Response};
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
+use jiff::Timestamp;
 use lambda_runtime_api_client::body::Body;
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize, Serializer};
 use std::{boxed::Box, fmt, sync::Arc};
 use tokio::sync::Mutex;
 use tower::Service;
@@ -13,7 +13,8 @@ use tracing::{error, trace};
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct LambdaTelemetry<L = String> {
     /// Time when the telemetry was generated
-    pub time: DateTime<Utc>,
+    #[serde(serialize_with = "serialize_timestamp")]
+    pub time: Timestamp,
     /// Telemetry record entry
     #[serde(flatten)]
     pub record: LambdaTelemetryRecord<L>,
@@ -202,7 +203,20 @@ pub struct Span {
     /// Name of the span
     pub name: String,
     /// Start of the span
-    pub start: DateTime<Utc>,
+    #[serde(serialize_with = "serialize_timestamp")]
+    pub start: Timestamp,
+}
+
+/// Serialize a `Timestamp` with zero, three, six or nine fractional digits,
+/// instead of the shortest representation that `Timestamp` uses by default.
+fn serialize_timestamp<S: Serializer>(time: &Timestamp, serializer: S) -> Result<S::Ok, S::Error> {
+    let precision = match time.subsec_nanosecond() {
+        0 => 0,
+        n if n % 1_000_000 == 0 => 3,
+        n if n % 1_000 == 0 => 6,
+        _ => 9,
+    };
+    serializer.collect_str(&format_args!("{time:.precision$}"))
 }
 
 /// Tracing Context
@@ -317,7 +331,6 @@ where
 #[cfg(test)]
 mod deserialization_tests {
     use super::*;
-    use chrono::{TimeDelta, TimeZone};
 
     macro_rules! deserialize_tests {
         ($($name:ident$(<$log:ty>)?: $value:expr,)*) => {
@@ -395,20 +408,12 @@ mod deserialization_tests {
                 spans: vec!(
                     Span {
                         name:"responseLatency".to_string(),
-                        start: Utc
-                            .with_ymd_and_hms(2022, 10, 21, 14, 5, 3)
-                            .unwrap()
-                            .checked_add_signed(TimeDelta::try_milliseconds(165).unwrap())
-                            .unwrap(),
+                        start: "2022-10-21T14:05:03.165Z".parse().unwrap(),
                         duration_ms: 2598.0
                     },
                     Span {
                         name:"responseDuration".to_string(),
-                        start: Utc
-                            .with_ymd_and_hms(2022, 10, 21, 14, 5, 5)
-                            .unwrap()
-                            .checked_add_signed(TimeDelta::try_milliseconds(763).unwrap())
-                            .unwrap(),
+                        start: "2022-10-21T14:05:05.763Z".parse().unwrap(),
                         duration_ms: 0.0
                     },
                 ),
@@ -486,8 +491,6 @@ mod deserialization_tests {
 
 #[cfg(test)]
 mod serialization_tests {
-    use chrono::{TimeDelta, TimeZone};
-
     use super::*;
     macro_rules! serialize_tests {
         ($($name:ident$(<$log:ty>)?: $value:expr,)*) => {
@@ -510,15 +513,23 @@ mod serialization_tests {
         // function
         function: (
             LambdaTelemetry {
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::Function("hello world".to_string()),
             },
             r#"{"time":"2023-11-28T12:00:09Z","type":"function","record":"hello world"}"#,
         ),
+        // function (trailing zeros in the fraction)
+        function_millis: (
+            LambdaTelemetry {
+                time: "2023-11-28T12:00:09.120Z".parse().unwrap(),
+                record: LambdaTelemetryRecord::Function("hello world".to_string()),
+            },
+            r#"{"time":"2023-11-28T12:00:09.120Z","type":"function","record":"hello world"}"#,
+        ),
         // function (json)
         function_generic<bool>: (
             LambdaTelemetry {
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::Function(true),
             },
             r#"{"time":"2023-11-28T12:00:09Z","type":"function","record":true}"#,
@@ -526,7 +537,7 @@ mod serialization_tests {
         // extension
         extension: (
             LambdaTelemetry {
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::Extension("hello world".to_string()),
             },
             r#"{"time":"2023-11-28T12:00:09Z","type":"extension","record":"hello world"}"#,
@@ -534,7 +545,7 @@ mod serialization_tests {
         // extension (json)
         extension_generic<bool>: (
             LambdaTelemetry {
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::Extension(true),
             },
             r#"{"time":"2023-11-28T12:00:09Z","type":"extension","record":true}"#,
@@ -542,7 +553,7 @@ mod serialization_tests {
         //platform.Start
         platform_start: (
             LambdaTelemetry{
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::PlatformStart {
                         request_id: "459921b5-681c-4a96-beb0-81e0aa586026".to_string(),
                         version: Some("$LATEST".to_string()),
@@ -558,7 +569,7 @@ mod serialization_tests {
         // platform.initStart
         platform_init_start: (
             LambdaTelemetry{
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::PlatformInitStart {
                         initialization_type: InitType::OnDemand,
                         phase: InitPhase::Init,
@@ -571,7 +582,7 @@ mod serialization_tests {
         // platform.runtimeDone
         platform_runtime_done: (
             LambdaTelemetry{
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::PlatformRuntimeDone {
                     request_id: "459921b5-681c-4a96-beb0-81e0aa586026".to_string(),
                     status: Status::Success,
@@ -583,20 +594,12 @@ mod serialization_tests {
                     spans: vec!(
                         Span {
                             name:"responseLatency".to_string(),
-                            start: Utc
-                                .with_ymd_and_hms(2022, 10, 21, 14, 5, 3)
-                                .unwrap()
-                                .checked_add_signed(TimeDelta::try_milliseconds(165).unwrap())
-                                .unwrap(),
+                            start: "2022-10-21T14:05:03.165Z".parse().unwrap(),
                             duration_ms: 2598.0
                         },
                         Span {
                             name:"responseDuration".to_string(),
-                            start: Utc
-                                .with_ymd_and_hms(2022, 10, 21, 14, 5, 5)
-                                .unwrap()
-                                .checked_add_signed(TimeDelta::try_milliseconds(763).unwrap())
-                                .unwrap(),
+                            start: "2022-10-21T14:05:05.763Z".parse().unwrap(),
                             duration_ms: 0.0
                         },
                     ),
@@ -612,7 +615,7 @@ mod serialization_tests {
         // platform.report
         platform_report: (
             LambdaTelemetry{
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::PlatformReport {
                     request_id: "459921b5-681c-4a96-beb0-81e0aa586026".to_string(),
                     status: Status::Success,
@@ -638,7 +641,7 @@ mod serialization_tests {
         // platform.telemetrySubscription
         platform_telemetry_subscription: (
             LambdaTelemetry{
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::PlatformTelemetrySubscription {
                     name: "my-extension".to_string(),
                     state: "Subscribed".to_string(),
@@ -650,7 +653,7 @@ mod serialization_tests {
         // platform.initRuntimeDone
         platform_init_runtime_done: (
             LambdaTelemetry{
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::PlatformInitRuntimeDone {
                     initialization_type: InitType::OnDemand,
                     status: Status::Success,
@@ -664,7 +667,7 @@ mod serialization_tests {
         // platform.extension
         platform_extension: (
             LambdaTelemetry {
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::PlatformExtension {
                     name: "my-extension".to_string(),
                     state: "Ready".to_string(),
@@ -676,7 +679,7 @@ mod serialization_tests {
         // platform.initReport
         platform_init_report: (
             LambdaTelemetry {
-                time: Utc.with_ymd_and_hms(2023, 11, 28, 12, 0, 9).unwrap(),
+                time: "2023-11-28T12:00:09Z".parse().unwrap(),
                 record: LambdaTelemetryRecord::PlatformInitReport {
                     initialization_type: InitType::OnDemand,
                     phase: InitPhase::Init,
