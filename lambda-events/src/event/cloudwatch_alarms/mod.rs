@@ -1,8 +1,9 @@
+use crate::custom_serde::rfc3339;
 #[cfg(feature = "builders")]
 use bon::Builder;
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{
     de::{DeserializeOwned, Visitor},
     ser::Error as SerError,
@@ -33,7 +34,8 @@ where
     pub source: Option<String>,
     #[serde(default)]
     pub region: Option<String>,
-    pub time: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub time: Timestamp,
 
     #[serde(default, bound = "")]
     pub alarm_data: CloudWatchAlarmData<C, R>,
@@ -97,7 +99,8 @@ where
     pub reason: String,
     #[serde(default, bound = "")]
     pub reason_data: Option<R>,
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub timestamp: Timestamp,
     pub actions_suppressed_by: Option<String>,
     pub actions_suppressed_reason: Option<String>,
     /// Catchall to catch any additional fields that were present but not explicitly defined by this struct.
@@ -219,6 +222,7 @@ pub enum CloudWatchAlarmStateValue {
 
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum CloudWatchAlarmStateReasonData {
     Metric(CloudWatchAlarmStateReasonDataMetric),
     Composite(ClodWatchAlarmStateReasonDataComposite),
@@ -238,9 +242,11 @@ impl Default for CloudWatchAlarmStateReasonData {
 pub struct CloudWatchAlarmStateReasonDataMetric {
     pub version: String,
     #[serde(default)]
-    pub query_date: Option<DateTime<Utc>>,
+    #[serde(with = "rfc3339::optional")]
+    pub query_date: Option<Timestamp>,
     #[serde(default)]
-    pub start_date: Option<DateTime<Utc>>,
+    #[serde(with = "rfc3339::optional")]
+    pub start_date: Option<Timestamp>,
     #[serde(default)]
     pub unit: Option<String>,
     #[serde(default)]
@@ -270,7 +276,8 @@ pub struct CloudWatchAlarmStateReasonDataMetric {
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CloudWatchAlarmStateEvaluatedDatapoint {
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub timestamp: Timestamp,
     #[serde(default)]
     pub sample_count: Option<f64>,
     #[serde(default)]
@@ -326,7 +333,8 @@ pub struct CloudWatchAlarmStateTriggeringAlarm {
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CloudWatchAlarmStateTriggeringAlarmState {
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub timestamp: Timestamp,
     #[serde(default)]
     pub value: CloudWatchAlarmStateValue,
     /// Catchall to catch any additional fields that were present but not explicitly defined by this struct.

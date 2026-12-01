@@ -1,6 +1,7 @@
+use crate::custom_serde::rfc3339;
 #[cfg(feature = "builders")]
 use bon::Builder;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "catch-all-fields")]
 use serde_json::Value;
@@ -69,7 +70,8 @@ pub struct SimpleEmailMessage {
     pub common_headers: SimpleEmailCommonHeaders,
     #[serde(default)]
     pub source: Option<String>,
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub timestamp: Timestamp,
     pub destination: Vec<String>,
     pub headers: Vec<SimpleEmailHeader>,
     pub headers_truncated: bool,
@@ -91,7 +93,8 @@ pub struct SimpleEmailMessage {
 #[serde(rename_all = "camelCase")]
 pub struct SimpleEmailReceipt {
     pub recipients: Vec<String>,
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub timestamp: Timestamp,
     pub spam_verdict: SimpleEmailVerdict,
     pub dkim_verdict: SimpleEmailVerdict,
     pub dmarc_verdict: SimpleEmailVerdict,

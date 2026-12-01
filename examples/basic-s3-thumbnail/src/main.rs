@@ -138,7 +138,6 @@ mod tests {
 
     use super::*;
     use async_trait::async_trait;
-    //use aws_lambda_events::chrono::DateTime;
     use aws_lambda_events::s3::{S3Bucket, S3Entity, S3Object, S3RequestParameters, S3UserIdentity};
     use aws_sdk_s3::operation::get_object::GetObjectError;
     use lambda_runtime::{Context, LambdaEvent};
@@ -218,7 +217,7 @@ mod tests {
         s3_event_record.event_version = Some(String::default());
         s3_event_record.event_source = Some(String::default());
         s3_event_record.aws_region = Some(String::default());
-        s3_event_record.event_time = chrono::DateTime::default();
+        s3_event_record.event_time = jiff::Timestamp::default();
         s3_event_record.event_name = Some(event_name.to_string());
         s3_event_record.principal_id = {
             let mut s3_user_identity = S3UserIdentity::default();

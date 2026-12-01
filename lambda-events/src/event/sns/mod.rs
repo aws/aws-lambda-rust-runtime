@@ -1,12 +1,12 @@
 #[cfg(feature = "builders")]
 use bon::Builder;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 #[cfg(feature = "catch-all-fields")]
 use serde_json::Value;
 use std::collections::HashMap;
 
-use crate::custom_serde::deserialize_nullish;
+use crate::custom_serde::{deserialize_nullish, rfc3339};
 
 /// The `Event` notification event handled by Lambda
 ///
@@ -85,7 +85,8 @@ pub struct SnsMessage {
     pub subject: Option<String>,
 
     /// The time (UTC) when the notification was published.
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub timestamp: Timestamp,
 
     /// Version of the Amazon SNS signature used.
     pub signature_version: String,
@@ -166,7 +167,8 @@ pub struct SnsSubscriptionMessage {
     pub subject: Option<String>,
 
     /// The time (UTC) when the message was sent.
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub timestamp: Timestamp,
 
     /// Version of the Amazon SNS signature used.
     pub signature_version: String,
@@ -289,7 +291,8 @@ pub struct SnsMessageObj<T: Serialize> {
     pub subject: Option<String>,
 
     /// The time (UTC) when the notification was published.
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub timestamp: Timestamp,
 
     /// Version of the Amazon SNS signature used.
     pub signature_version: String,

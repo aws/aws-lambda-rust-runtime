@@ -28,6 +28,7 @@ http-body-util = "0.1"
 http-serde = "2.0"
 hyper = "1.0"
 hyper-util = "0.1.1"
+jiff = { version = "1", default-features = false, features = ["serde", "std"] }
 pin-project-lite = "0.2"
 tower = "0.5"
 tower-layer = "0.3"

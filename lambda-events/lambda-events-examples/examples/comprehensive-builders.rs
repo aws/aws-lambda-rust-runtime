@@ -12,7 +12,7 @@ use std::collections::HashMap;
 fn main() {
     // S3 Event - Object storage notifications with nested structures
     let s3_record = S3EventRecord::builder()
-        .event_time(chrono::Utc::now())
+        .event_time(jiff::Timestamp::now())
         .principal_id(S3UserIdentity::builder().build())
         .request_parameters(S3RequestParameters::builder().build())
         .response_elements(HashMap::new())
@@ -42,7 +42,7 @@ fn main() {
     let dynamodb_record = DynamoDbEventRecord::builder()
         .aws_region("us-east-1".to_string())
         .change(StreamRecord::builder()
-            .approximate_creation_date_time(chrono::Utc::now())
+            .approximate_creation_date_time(jiff::Timestamp::now())
             .keys(keys.into())
             .new_image(HashMap::new().into())
             .old_image(HashMap::new().into())
@@ -63,7 +63,7 @@ fn main() {
             .sns_message_type("Notification".to_string())
             .message_id("msg-123".to_string())
             .topic_arn("arn:aws:sns:us-east-1:123456789012:topic".to_string())
-            .timestamp(chrono::Utc::now())
+            .timestamp(jiff::Timestamp::now())
             .signature_version("1".to_string())
             .signature("sig".to_string())
             .signing_cert_url("https://cert.url".to_string())
