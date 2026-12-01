@@ -1,10 +1,10 @@
 use crate::{
-    custom_serde::{codebuild_time, CodeBuildNumber},
+    custom_serde::{codebuild_time, rfc3339, CodeBuildNumber},
     encodings::{MinuteDuration, SecondDuration},
 };
 #[cfg(feature = "builders")]
 use bon::Builder;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 
@@ -39,7 +39,8 @@ pub struct CodeBuildEvent {
     #[serde(default)]
     pub version: Option<String>,
     /// Time is the event's timestamp.
-    pub time: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub time: Timestamp,
     /// ID is the GUID of this event.
     #[serde(default)]
     pub id: Option<String>,
@@ -300,7 +301,7 @@ where
     pub other: serde_json::Map<String, Value>,
 }
 
-pub type CodeBuildTime = DateTime<Utc>;
+pub type CodeBuildTime = Timestamp;
 
 #[cfg(test)]
 mod test {

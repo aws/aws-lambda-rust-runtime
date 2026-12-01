@@ -10,8 +10,8 @@ pub use query_map;
 mod custom_serde;
 /// Encodings used in AWS Lambda json event values.
 pub mod encodings;
-#[cfg(feature = "chrono")]
-#[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+#[cfg(feature = "jiff")]
+#[cfg_attr(docsrs, doc(cfg(feature = "jiff")))]
 pub mod time_window;
 
 /// AWS Lambda event definitions.

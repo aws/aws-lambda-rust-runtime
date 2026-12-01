@@ -1,11 +1,11 @@
 #[cfg(feature = "builders")]
 use bon::Builder;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 
-use crate::custom_serde::deserialize_nullish;
+use crate::custom_serde::{deserialize_nullish, rfc3339};
 
 /// `AutoScalingEvent` struct is used to parse the json for auto scaling event types //
 #[non_exhaustive]
@@ -35,7 +35,8 @@ where
     #[serde(rename = "account")]
     pub account_id: Option<String>,
     /// Event timestamp
-    pub time: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub time: Timestamp,
     /// Region of event
     #[serde(default)]
     pub region: Option<String>,

@@ -26,4 +26,4 @@ async-trait = "0.1.88"
 
 [dev-dependencies]
 mockall = "0.13.1"
-chrono = "0.4"
+jiff = "1"

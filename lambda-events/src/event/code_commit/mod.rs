@@ -1,11 +1,11 @@
 #[cfg(feature = "builders")]
 use bon::Builder;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "catch-all-fields")]
 use serde_json::Value;
 
-use crate::custom_serde::deserialize_nullish;
+use crate::custom_serde::{deserialize_nullish, rfc3339};
 
 /// `CodeCommitEvent` represents a CodeCommit event
 #[non_exhaustive]
@@ -25,7 +25,7 @@ pub struct CodeCommitEvent {
     pub other: serde_json::Map<String, Value>,
 }
 
-pub type CodeCommitEventTime = DateTime<Utc>;
+pub type CodeCommitEventTime = Timestamp;
 
 /// `CodeCommitRecord` represents a CodeCommit record
 #[non_exhaustive]
@@ -37,6 +37,7 @@ pub struct CodeCommitRecord {
     pub event_id: Option<String>,
     #[serde(default)]
     pub event_version: Option<String>,
+    #[serde(with = "rfc3339")]
     pub event_time: CodeCommitEventTime,
     #[serde(default)]
     pub event_trigger_name: Option<String>,

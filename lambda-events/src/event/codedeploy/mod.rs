@@ -1,6 +1,7 @@
+use crate::custom_serde::rfc3339;
 #[cfg(feature = "builders")]
 use bon::Builder;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "catch-all-fields")]
 use serde_json::Value;
@@ -35,7 +36,8 @@ pub struct CodeDeployEvent {
     #[serde(default)]
     pub version: Option<String>,
     /// Time is the event's timestamp.
-    pub time: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub time: Timestamp,
     /// ID is the GUID of this event.
     #[serde(default)]
     pub id: Option<String>,
