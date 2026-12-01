@@ -2,7 +2,7 @@
 name = "lambda-extension"
 version = "1.1.1"
 edition = "2021"
-rust-version = "1.84.0"
+rust-version = "1.85.0"
 authors = [
     "David Calavera <dcalaver@amazon.com>",
     "Harold Sun <sunhua@amazon.com>",
