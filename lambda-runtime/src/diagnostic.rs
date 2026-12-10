@@ -84,10 +84,7 @@ impl From<Box<dyn std::error::Error>> for Diagnostic {
 
 impl From<std::convert::Infallible> for Diagnostic {
     fn from(value: std::convert::Infallible) -> Self {
-        Diagnostic {
-            error_type: type_name_of_val(&value),
-            error_message: value.to_string(),
-        }
+        match value {}
     }
 }
 
