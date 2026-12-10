@@ -119,8 +119,7 @@ impl<'de> Visitor<'de> for HeaderMapVisitor {
                         if self.split_comma_separated && val.contains(',') {
                             split_and_append_header(&mut map, &key, &val, &self)?;
                         } else {
-                            let val = val
-                                .parse()
+                            let val = HeaderValue::from_bytes(val.as_bytes())
                                 .map_err(|_| de::Error::invalid_value(Unexpected::Str(&val), &self))?;
                             map.insert(key, val);
                         }
@@ -130,8 +129,7 @@ impl<'de> Visitor<'de> for HeaderMapVisitor {
                             if self.split_comma_separated && val.contains(',') {
                                 split_and_append_header(&mut map, &key, &val, &self)?;
                             } else {
-                                let val = val
-                                    .parse()
+                                let val = HeaderValue::from_bytes(val.as_bytes())
                                     .map_err(|_| de::Error::invalid_value(Unexpected::Str(&val), &self))?;
                                 map.append(&key, val);
                             }
@@ -163,8 +161,7 @@ where
     for split_val in value.split(',') {
         let trimmed_val = split_val.trim();
         if !trimmed_val.is_empty() {
-            let header_val = trimmed_val
-                .parse()
+            let header_val = HeaderValue::from_bytes(trimmed_val.as_bytes())
                 .map_err(|_| de::Error::invalid_value(Unexpected::Str(trimmed_val), visitor))?;
             map.append(key, header_val);
         }
@@ -249,7 +246,6 @@ mod tests {
             headers: HeaderMap,
         }
         let data = serde_json::json!({ "headers": null });
-
         let decoded: Test = serde_json::from_value(data).unwrap();
         assert!(decoded.headers.is_empty());
     }
@@ -276,6 +272,7 @@ mod tests {
                 "Content-Disposition": content_disposition
             }
         });
+
         let decoded: Test = serde_json::from_value(data).unwrap();
         assert_eq!(content_disposition, decoded.headers.get("Content-Disposition").unwrap());
         assert_eq!(

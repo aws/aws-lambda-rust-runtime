@@ -1,14 +1,6 @@
 name: Check Lambda Events
 
-on:
-  push:
-    paths:
-      - "lambda-events/**"
-      - "Cargo.toml"
-  pull_request:
-    paths:
-      - "lambda-events/**"
-      - "Cargo.toml"
+on: [push, pull_request]
 
 permissions:
   contents: read
@@ -39,7 +31,7 @@ jobs:
       - name: Test individual event features
         run: make check-event-features
   semver:
-    name: semver
+    name: Events semver
     needs: [build, check-event-features]
     runs-on: ubuntu-latest
     steps:
