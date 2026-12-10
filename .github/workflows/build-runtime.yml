@@ -1,25 +1,13 @@
 name: Check Lambda Runtime
 
-on:
-  push:
-    paths:
-      - 'lambda-runtime-api-client/**'
-      - 'lambda-runtime/**'
-      - 'lambda-http/**'
-      - 'Cargo.toml'
-
-  pull_request:
-    paths:
-      - 'lambda-runtime-api-client/**'
-      - 'lambda-runtime/**'
-      - 'lambda-http/**'
-      - 'Cargo.toml'
+on: [push, pull_request]
 
 permissions:
   contents: read
 
 jobs:
   build-runtime:
+    name: Runtime build
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -46,7 +34,7 @@ jobs:
           package: lambda_http
           toolchain: ${{ matrix.toolchain}}
   semver:
-    name: semver
+    name: Runtime semver
     needs: build-runtime
     runs-on: ubuntu-latest
     steps:
