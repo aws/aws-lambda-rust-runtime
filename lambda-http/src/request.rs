@@ -159,7 +159,7 @@ fn into_api_gateway_v2_request(ag: ApiGatewayV2httpRequest) -> http::Request<Bod
 
     let mut headers = ag.headers;
     if let Some(cookies) = ag.cookies {
-        if let Ok(header_value) = HeaderValue::from_str(&cookies.join("; ")) {
+        if let Ok(header_value) = HeaderValue::from_bytes(cookies.join("; ").as_bytes()) {
             headers.insert(http::header::COOKIE, header_value);
         }
     }
@@ -602,6 +602,21 @@ mod tests {
             matches!(req_context, &RequestContext::ApiGatewayV2(_)),
             "expected ApiGatewayV2 context, got {req_context:?}"
         );
+    }
+
+    #[test]
+    fn deserializes_apigw_http_request_events_with_non_ascii_cookies() {
+        let input = include_str!("../tests/data/apigw_v2_proxy_request.json");
+        let mut event: serde_json::Value = serde_json::from_str(input).expect("fixture is valid JSON");
+        event["cookies"] = serde_json::json!(["name=Schöne Grüße", "cookie2=value2"]);
+
+        let req = from_str(&event.to_string()).expect("failed to parse request");
+        let cookie_header = req
+            .headers()
+            .get(http::header::COOKIE)
+            .expect("Cookie header not found");
+
+        assert_eq!(cookie_header.as_bytes(), "name=Schöne Grüße; cookie2=value2".as_bytes());
     }
 
     #[test]
