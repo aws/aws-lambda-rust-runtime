@@ -2,30 +2,14 @@ name: Check rustdocs
 # this is its own workflow since we to to use unstable
 # to have the docs.rs display of feature flags
 
-on:
-  push:
-    paths:
-      - 'lambda-runtime/**'
-      - 'lambda-runtime-api-client/**'
-      - 'lambda-http/**'
-      - 'lambda-events/**'
-      - 'lambda-extension/**'
-      - 'Cargo.toml'
-
-  pull_request:
-    paths:
-      - 'lambda-runtime/**'
-      - 'lambda-runtime-api-client/**'
-      - 'lambda-http/**'
-      - 'lambda-events/**'
-      - 'lambda-extension/**'
-      - 'Cargo.toml'
+on: [push, pull_request]
 
 permissions:
   contents: read
 
 jobs:
   build-runtime:
+    name: Rustdoc check
     runs-on: ubuntu-latest
 
     env:

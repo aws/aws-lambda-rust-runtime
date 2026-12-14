@@ -1,27 +1,13 @@
 name: Build integration tests
 
-on:
-  push:
-    paths:
-      - 'lambda-runtime-api-client/**'
-      - 'lambda-runtime/**'
-      - 'lambda-http/**'
-      - 'lambda-extension/**'
-      - 'Cargo.toml'
-
-  pull_request:
-    paths:
-      - 'lambda-runtime-api-client/**'
-      - 'lambda-runtime/**'
-      - 'lambda-http/**'
-      - 'lambda-extension/**'
-      - 'Cargo.toml'
+on: [push, pull_request]
 
 permissions:
   contents: read
 
 jobs:
   build-runtime:
+    name: Integration tests build
     runs-on: ubuntu-latest
     strategy:
       matrix:
