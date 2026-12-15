@@ -1,6 +1,7 @@
+use crate::custom_serde::rfc3339;
 #[cfg(feature = "builders")]
 use bon::Builder;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "catch-all-fields")]
 use serde_json::Value;
@@ -20,7 +21,8 @@ pub struct ChimeBotEvent {
     #[serde(rename = "InboundHttpsEndpoint")]
     pub inbound_https_endpoint: Option<ChimeBotEventInboundHttpsEndpoint>,
     #[serde(rename = "EventTimestamp")]
-    pub event_timestamp: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub event_timestamp: Timestamp,
     #[serde(rename = "Message")]
     pub message: Option<String>,
     /// Catchall to catch any additional fields that were present but not explicitly defined by this struct.

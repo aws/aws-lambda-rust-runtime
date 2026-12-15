@@ -1,6 +1,7 @@
+use crate::custom_serde::rfc3339;
 #[cfg(feature = "builders")]
 use bon::Builder;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 
@@ -27,7 +28,8 @@ where
     #[serde(default)]
     pub account: Option<String>,
     #[serde(default)]
-    pub time: Option<DateTime<Utc>>,
+    #[serde(with = "rfc3339::optional")]
+    pub time: Option<Timestamp>,
     #[serde(default)]
     pub region: Option<String>,
     #[serde(default)]

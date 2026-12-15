@@ -40,6 +40,15 @@ mod query_string_parameters;
 #[cfg(feature = "alb")]
 pub(crate) use self::query_string_parameters::*;
 
+#[cfg(feature = "jiff")]
+pub(crate) mod rfc3339;
+
+/// Milliseconds since the Unix epoch, rounded towards negative infinity.
+#[cfg(feature = "jiff")]
+pub(crate) fn floor_millis(ts: &jiff::Timestamp) -> i64 {
+    ts.as_nanosecond().div_euclid(1_000_000) as i64
+}
+
 pub(crate) fn deserialize_base64<'de, D>(deserializer: D) -> Result<Vec<u8>, D::Error>
 where
     D: Deserializer<'de>,

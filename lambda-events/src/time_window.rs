@@ -1,8 +1,8 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use crate::custom_serde::deserialize_nullish;
+use crate::custom_serde::{deserialize_nullish, rfc3339};
 
 /// `Window` is the object that captures the time window for the records in the event when using the tumbling windows feature
 /// Kinesis: <https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis.html#services-kinesis-windows>
@@ -11,15 +11,17 @@ use crate::custom_serde::deserialize_nullish;
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Window {
-    pub start: DateTime<Utc>,
-    pub end: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub start: Timestamp,
+    #[serde(with = "rfc3339")]
+    pub end: Timestamp,
 }
 
 impl Default for Window {
     fn default() -> Self {
         Window {
-            start: Utc::now(),
-            end: Utc::now(),
+            start: Timestamp::now(),
+            end: Timestamp::now(),
         }
     }
 }
@@ -77,7 +79,7 @@ mod test {
         });
 
         let parsed: Window = serde_json::from_value(v).unwrap();
-        assert_eq!("2020-12-09T07:04:00+00:00", &parsed.start.to_rfc3339());
-        assert_eq!("2020-12-09T07:06:00+00:00", &parsed.end.to_rfc3339());
+        assert_eq!("2020-12-09T07:04:00Z", &parsed.start.to_string());
+        assert_eq!("2020-12-09T07:06:00Z", &parsed.end.to_string());
     }
 }

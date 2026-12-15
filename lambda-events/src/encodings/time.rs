@@ -1,4 +1,5 @@
-use chrono::{DateTime, TimeDelta, TimeZone, Utc};
+use crate::custom_serde::floor_millis;
+use jiff::{SignedDuration, Timestamp};
 use serde::{
     de::{Deserializer, Error as DeError},
     ser::Serializer,
@@ -11,11 +12,11 @@ use std::ops::{Deref, DerefMut};
 pub struct MillisecondTimestamp(
     #[serde(deserialize_with = "deserialize_milliseconds")]
     #[serde(serialize_with = "serialize_milliseconds")]
-    pub DateTime<Utc>,
+    pub Timestamp,
 );
 
 impl Deref for MillisecondTimestamp {
-    type Target = DateTime<Utc>;
+    type Target = Timestamp;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -33,11 +34,11 @@ impl DerefMut for MillisecondTimestamp {
 pub struct SecondTimestamp(
     #[serde(deserialize_with = "deserialize_seconds")]
     #[serde(serialize_with = "serialize_seconds")]
-    pub DateTime<Utc>,
+    pub Timestamp,
 );
 
 impl Deref for SecondTimestamp {
-    type Target = DateTime<Utc>;
+    type Target = Timestamp;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -55,11 +56,11 @@ impl DerefMut for SecondTimestamp {
 pub struct SecondDuration(
     #[serde(deserialize_with = "deserialize_duration_seconds")]
     #[serde(serialize_with = "serialize_duration_seconds")]
-    pub TimeDelta,
+    pub SignedDuration,
 );
 
 impl Deref for SecondDuration {
-    type Target = TimeDelta;
+    type Target = SignedDuration;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -77,11 +78,11 @@ impl DerefMut for SecondDuration {
 pub struct MinuteDuration(
     #[serde(deserialize_with = "deserialize_duration_minutes")]
     #[serde(serialize_with = "serialize_duration_minutes")]
-    pub TimeDelta,
+    pub SignedDuration,
 );
 
 impl Deref for MinuteDuration {
-    type Target = TimeDelta;
+    type Target = SignedDuration;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -94,15 +95,15 @@ impl DerefMut for MinuteDuration {
     }
 }
 
-fn serialize_milliseconds<S>(date: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error>
+fn serialize_milliseconds<S>(date: &Timestamp, serializer: S) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
 {
-    let ts_with_millis = date.timestamp_millis();
+    let ts_with_millis = floor_millis(date);
     serializer.serialize_str(&ts_with_millis.to_string())
 }
 
-fn deserialize_milliseconds<'de, D>(deserializer: D) -> Result<DateTime<Utc>, D::Error>
+fn deserialize_milliseconds<'de, D>(deserializer: D) -> Result<Timestamp, D::Error>
 where
     D: Deserializer<'de>,
 {
@@ -111,20 +112,17 @@ where
     let seconds: f64 = whole as f64 / 1000.0;
     let milliseconds: u32 = (seconds.fract() * 1000f64) as u32;
     let nanos = milliseconds * 1_000_000;
-    Utc.timestamp_opt(seconds as i64, nanos)
-        .latest()
-        .ok_or_else(|| D::Error::custom("invalid timestamp"))
+    Timestamp::new(seconds as i64, nanos as i32).map_err(|_| D::Error::custom("invalid timestamp"))
 }
 
-fn serialize_seconds<S>(date: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error>
+fn serialize_seconds<S>(date: &Timestamp, serializer: S) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
 {
-    let seconds = date.timestamp();
-    let milliseconds = date.timestamp_subsec_millis();
-    let whole_seconds = seconds + (milliseconds as i64 / 1000);
-    let subsec_millis = milliseconds % 1000;
-    if milliseconds > 0 {
+    let millis = floor_millis(date);
+    let whole_seconds = millis.div_euclid(1000);
+    let subsec_millis = millis.rem_euclid(1000);
+    if subsec_millis > 0 {
         let combined = format!("{whole_seconds}.{subsec_millis:03}");
         serializer.serialize_str(&combined)
     } else {
@@ -132,51 +130,51 @@ where
     }
 }
 
-fn deserialize_seconds<'de, D>(deserializer: D) -> Result<DateTime<Utc>, D::Error>
+fn deserialize_seconds<'de, D>(deserializer: D) -> Result<Timestamp, D::Error>
 where
     D: Deserializer<'de>,
 {
     let (whole, frac) = normalize_timestamp(deserializer)?;
     let seconds = whole;
     let nanos = frac * 1_000_000;
-    Utc.timestamp_opt(seconds as i64, nanos as u32)
-        .latest()
+    i32::try_from(nanos as u32)
+        .ok()
+        .and_then(|nanos| Timestamp::new(seconds as i64, nanos).ok())
         .ok_or_else(|| D::Error::custom("invalid timestamp"))
 }
 
-fn serialize_duration_seconds<S>(duration: &TimeDelta, serializer: S) -> Result<S::Ok, S::Error>
+fn serialize_duration_seconds<S>(duration: &SignedDuration, serializer: S) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
 {
-    let seconds = duration.num_seconds();
+    let seconds = duration.as_secs();
 
     serializer.serialize_i64(seconds)
 }
 
-fn deserialize_duration_seconds<'de, D>(deserializer: D) -> Result<TimeDelta, D::Error>
+fn deserialize_duration_seconds<'de, D>(deserializer: D) -> Result<SignedDuration, D::Error>
 where
     D: Deserializer<'de>,
 {
     let seconds = f64::deserialize(deserializer)?;
-    TimeDelta::try_seconds(seconds as i64)
-        .ok_or_else(|| D::Error::custom(format!("invalid time delta seconds `{seconds}`")))
+    Ok(SignedDuration::from_secs(seconds as i64))
 }
 
-fn serialize_duration_minutes<S>(duration: &TimeDelta, serializer: S) -> Result<S::Ok, S::Error>
+fn serialize_duration_minutes<S>(duration: &SignedDuration, serializer: S) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
 {
-    let minutes = duration.num_minutes();
+    let minutes = duration.as_mins();
 
     serializer.serialize_i64(minutes)
 }
 
-fn deserialize_duration_minutes<'de, D>(deserializer: D) -> Result<TimeDelta, D::Error>
+fn deserialize_duration_minutes<'de, D>(deserializer: D) -> Result<SignedDuration, D::Error>
 where
     D: Deserializer<'de>,
 {
     let minutes = f64::deserialize(deserializer)?;
-    TimeDelta::try_minutes(minutes as i64)
+    SignedDuration::try_from_mins(minutes as i64)
         .ok_or_else(|| D::Error::custom(format!("invalid time delta minutes `{minutes}`")))
 }
 
@@ -213,19 +211,17 @@ where
 }
 
 #[cfg(test)]
-#[allow(deprecated)]
 mod test {
     use super::*;
-    use chrono::TimeZone;
 
     #[test]
     fn test_deserialize_milliseconds() {
         #[derive(Deserialize)]
         struct Test {
             #[serde(deserialize_with = "deserialize_milliseconds")]
-            v: DateTime<Utc>,
+            v: Timestamp,
         }
-        let expected = Utc.ymd(2017, 10, 5).and_hms_nano(15, 33, 44, 302_000_000);
+        let expected: Timestamp = "2017-10-05T15:33:44.302Z".parse().unwrap();
 
         // Test parsing strings.
         let data = serde_json::json!({
@@ -249,10 +245,10 @@ mod test {
         #[derive(Serialize)]
         struct Test {
             #[serde(serialize_with = "serialize_milliseconds")]
-            v: DateTime<Utc>,
+            v: Timestamp,
         }
         let instance = Test {
-            v: Utc.ymd(1983, 7, 22).and_hms_nano(1, 0, 0, 99_888_777),
+            v: "1983-07-22T01:00:00.099888777Z".parse().unwrap(),
         };
         let encoded = serde_json::to_string(&instance).unwrap();
         assert_eq!(encoded, String::from(r#"{"v":"427683600099"}"#));
@@ -263,29 +259,22 @@ mod test {
         #[derive(Serialize)]
         struct Test {
             #[serde(serialize_with = "serialize_seconds")]
-            v: DateTime<Utc>,
+            v: Timestamp,
         }
 
         // Make sure nanoseconds are chopped off.
         let instance = Test {
-            v: Utc.ymd(1983, 7, 22).and_hms_nano(1, 0, 0, 99),
+            v: "1983-07-22T01:00:00.000000099Z".parse().unwrap(),
         };
         let encoded = serde_json::to_string(&instance).unwrap();
         assert_eq!(encoded, String::from(r#"{"v":"427683600"}"#));
 
         // Make sure milliseconds are included.
         let instance = Test {
-            v: Utc.ymd(1983, 7, 22).and_hms_nano(1, 0, 0, 2_000_000),
+            v: "1983-07-22T01:00:00.002Z".parse().unwrap(),
         };
         let encoded = serde_json::to_string(&instance).unwrap();
         assert_eq!(encoded, String::from(r#"{"v":"427683600.002"}"#));
-
-        // Make sure leap seconds are included.
-        let instance = Test {
-            v: Utc.ymd(1983, 7, 22).and_hms_nano(23, 59, 59, 1_999_999_999),
-        };
-        let encoded = serde_json::to_string(&instance).unwrap();
-        assert_eq!(encoded, String::from(r#"{"v":"427766400.999"}"#));
     }
 
     #[test]
@@ -293,10 +282,10 @@ mod test {
         #[derive(Deserialize)]
         struct Test {
             #[serde(deserialize_with = "deserialize_duration_seconds")]
-            v: TimeDelta,
+            v: SignedDuration,
         }
 
-        let expected = TimeDelta::try_seconds(36).unwrap();
+        let expected = SignedDuration::from_secs(36);
 
         let data = serde_json::json!({
             "v": 36,
@@ -316,10 +305,10 @@ mod test {
         #[derive(Serialize)]
         struct Test {
             #[serde(serialize_with = "serialize_duration_seconds")]
-            v: TimeDelta,
+            v: SignedDuration,
         }
         let instance = Test {
-            v: TimeDelta::try_seconds(36).unwrap(),
+            v: SignedDuration::from_secs(36),
         };
         let encoded = serde_json::to_string(&instance).unwrap();
         assert_eq!(encoded, String::from(r#"{"v":36}"#));
@@ -330,10 +319,10 @@ mod test {
         #[derive(Deserialize)]
         struct Test {
             #[serde(deserialize_with = "deserialize_duration_minutes")]
-            v: TimeDelta,
+            v: SignedDuration,
         }
 
-        let expected = TimeDelta::try_minutes(36).unwrap();
+        let expected = SignedDuration::from_mins(36);
 
         let data = serde_json::json!({
             "v": 36,
@@ -353,10 +342,10 @@ mod test {
         #[derive(Serialize)]
         struct Test {
             #[serde(serialize_with = "serialize_duration_minutes")]
-            v: TimeDelta,
+            v: SignedDuration,
         }
         let instance = Test {
-            v: TimeDelta::try_minutes(36).unwrap(),
+            v: SignedDuration::from_mins(36),
         };
         let encoded = serde_json::to_string(&instance).unwrap();
         assert_eq!(encoded, String::from(r#"{"v":36}"#));

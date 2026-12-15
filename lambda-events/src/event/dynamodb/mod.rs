@@ -5,7 +5,7 @@ use crate::{
 };
 #[cfg(feature = "builders")]
 use bon::Builder;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "catch-all-fields")]
 use serde_json::Value;
@@ -286,7 +286,7 @@ pub struct StreamRecord {
     #[serde(rename = "ApproximateCreationDateTime")]
     #[serde(with = "float_unix_epoch")]
     #[serde(default)]
-    pub approximate_creation_date_time: DateTime<Utc>,
+    pub approximate_creation_date_time: Timestamp,
     /// The primary key attribute(s) for the DynamoDB item that was modified.
     #[serde(deserialize_with = "deserialize_nullish")]
     #[serde(default)]
@@ -325,11 +325,9 @@ pub struct StreamRecord {
 }
 
 #[cfg(test)]
-#[allow(deprecated)]
 mod test {
     use super::*;
     use crate::fixtures::verify_serde_roundtrip;
-    use chrono::TimeZone;
 
     #[test]
     #[cfg(feature = "dynamodb")]
@@ -341,7 +339,7 @@ mod test {
         assert_eq!(parsed, reparsed);
 
         let event = parsed.records.pop().unwrap();
-        let date = Utc.ymd(2016, 12, 2).and_hms(1, 27, 0);
+        let date: Timestamp = "2016-12-02T01:27:00Z".parse().unwrap();
         assert_eq!(date, event.change.approximate_creation_date_time);
     }
 
@@ -363,7 +361,7 @@ mod test {
         let output: String = serde_json::to_string(&parsed).unwrap();
         let reparsed: EventRecord = serde_json::from_slice(output.as_bytes()).unwrap();
         assert_eq!(parsed, reparsed);
-        let date = Utc.timestamp_micros(0).unwrap(); // 1970-01-01T00:00:00Z
+        let date = Timestamp::UNIX_EPOCH;
         assert_eq!(date, reparsed.change.approximate_creation_date_time);
     }
 }

@@ -1,7 +1,7 @@
 [package]
 name = "aws_lambda_events"
 version = "1.2.1"
-rust-version = "1.84.0"
+rust-version = "1.85.0"
 description = "AWS Lambda event definitions"
 authors = [
   "Christian Legnitto <christian@legnitto.com>",
@@ -19,7 +19,7 @@ edition = "2021"
 [dependencies]
 base64 = { workspace = true }
 bytes = { workspace = true, features = ["serde"], optional = true }
-chrono = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
 bon = { version = "3", optional = true }
 flate2 = { version = "1.0.24", optional = true }
 http = { workspace = true, optional = true }
@@ -87,47 +87,47 @@ activemq = []
 alb = ["bytes", "http", "http-body", "http-serde", "query_map"]
 apigw = ["bytes", "http", "http-body", "http-serde", "iam", "query_map"]
 appsync = []
-autoscaling = ["chrono"]
+autoscaling = ["jiff"]
 bedrock_agent_runtime = []
-chime_bot = ["chrono"]
+chime_bot = ["jiff"]
 clientvpn = []
 cloudformation = []
-cloudwatch_alarms = ["chrono"]
-cloudwatch_events = ["chrono"]
+cloudwatch_alarms = ["jiff"]
+cloudwatch_events = ["jiff"]
 cloudwatch_logs = ["flate2"]
-code_commit = ["chrono"]
-codebuild = ["chrono"]
-codedeploy = ["chrono"]
+code_commit = ["jiff"]
+codebuild = ["jiff"]
+codedeploy = ["jiff"]
 codepipeline = []
-codepipeline_cloudwatch = ["chrono"]
+codepipeline_cloudwatch = ["jiff"]
 codepipeline_job = []
 cognito = []
 config = []
 connect = []
 controltower = []
-dynamodb = ["chrono", "serde_dynamo", "streams"]
+dynamodb = ["jiff", "serde_dynamo", "streams"]
 ecr_scan = []
-firehose = ["chrono"]
+firehose = ["jiff"]
 iam = []
 iot = ["bytes", "http", "http-body", "http-serde", "iam"]
 iot_1_click = []
 iot_button = []
 iot_deprecated = ["iot"]
-kafka = ["chrono"]
-kinesis = ["chrono"]
+kafka = ["jiff"]
+kinesis = ["jiff"]
 kinesis_analytics = ["kinesis"]
 lambda_function_urls = ["bytes", "http", "http-body", "http-serde"]
 lex = []
 rabbitmq = []
-s3 = ["bytes", "chrono", "http", "http-body", "http-serde"]
+s3 = ["bytes", "jiff", "http", "http-body", "http-serde"]
 s3_batch_job = ["s3"]
 secretsmanager = []
-ses = ["chrono"]
-sns = ["chrono", "serde_with"]
+ses = ["jiff"]
+sns = ["jiff", "serde_with"]
 sqs = ["serde_with"]
 streams = []
 documentdb = []
-eventbridge = ["chrono", "serde_with"]
+eventbridge = ["jiff", "serde_with"]
 vpc_lattice = ["bytes", "http", "http-body", "http-serde", "iam", "query_map"]
 
 catch-all-fields = []

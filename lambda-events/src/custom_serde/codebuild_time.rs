@@ -1,4 +1,4 @@
-use chrono::{DateTime, NaiveDateTime, Utc};
+use jiff::{civil::DateTime, tz::TimeZone, Timestamp};
 use serde::{
     de::{Deserializer, Error as DeError, Visitor},
     ser::Serializer,
@@ -11,31 +11,35 @@ const CODEBUILD_TIME_FORMAT: &str = "%b %e, %Y %l:%M:%S %p";
 
 struct TimeVisitor;
 impl Visitor<'_> for TimeVisitor {
-    type Value = DateTime<Utc>;
+    type Value = Timestamp;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "valid codebuild time: {CODEBUILD_TIME_FORMAT}")
     }
 
     fn visit_str<E: DeError>(self, val: &str) -> Result<Self::Value, E> {
-        NaiveDateTime::parse_from_str(val, CODEBUILD_TIME_FORMAT)
-            .map(|naive| naive.and_utc())
-            .map_err(|e| DeError::custom(format!("Parse error {e} for {val}")))
+        parse(val).map_err(|e| DeError::custom(format!("Parse error {e} for {val}")))
     }
+}
+
+fn parse(val: &str) -> Result<Timestamp, jiff::Error> {
+    DateTime::strptime(CODEBUILD_TIME_FORMAT, val)?
+        .to_zoned_datetime(TimeZone::UTC)
+        .map(|zdt| zdt.timestamp())
 }
 
 pub(crate) mod str_time {
     use super::*;
 
-    pub(crate) fn deserialize<'de, D>(d: D) -> Result<DateTime<Utc>, D::Error>
+    pub(crate) fn deserialize<'de, D>(d: D) -> Result<Timestamp, D::Error>
     where
         D: Deserializer<'de>,
     {
         d.deserialize_str(TimeVisitor)
     }
 
-    pub fn serialize<S: Serializer>(date: &DateTime<Utc>, ser: S) -> Result<S::Ok, S::Error> {
-        let s = format!("{}", date.format(CODEBUILD_TIME_FORMAT));
+    pub fn serialize<S: Serializer>(date: &Timestamp, ser: S) -> Result<S::Ok, S::Error> {
+        let s = date.strftime(CODEBUILD_TIME_FORMAT).to_string();
         ser.serialize_str(&s)
     }
 }
@@ -43,7 +47,7 @@ pub(crate) mod str_time {
 pub(crate) mod optional_time {
     use super::*;
 
-    pub(crate) fn deserialize<'de, D>(deserializer: D) -> Result<Option<DateTime<Utc>>, D::Error>
+    pub(crate) fn deserialize<'de, D>(deserializer: D) -> Result<Option<Timestamp>, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -56,7 +60,7 @@ pub(crate) mod optional_time {
         Ok(None)
     }
 
-    pub fn serialize<S: Serializer>(date: &Option<DateTime<Utc>>, ser: S) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(date: &Option<Timestamp>, ser: S) -> Result<S::Ok, S::Error> {
         if let Some(date) = date {
             return str_time::serialize(date, ser);
         }
@@ -69,7 +73,7 @@ pub(crate) mod optional_time {
 mod tests {
     use super::*;
 
-    type TestTime = DateTime<Utc>;
+    type TestTime = Timestamp;
 
     #[test]
     fn test_deserialize_codebuild_time() {
@@ -82,9 +86,7 @@ mod tests {
             "date": "Sep 1, 2017 4:12:29 PM"
         });
 
-        let expected = NaiveDateTime::parse_from_str("Sep 1, 2017 4:12:29 PM", CODEBUILD_TIME_FORMAT)
-            .unwrap()
-            .and_utc();
+        let expected: Timestamp = "2017-09-01T16:12:29Z".parse().unwrap();
         let decoded: Test = serde_json::from_value(data).unwrap();
         assert_eq!(expected, decoded.date);
     }
@@ -100,9 +102,7 @@ mod tests {
             "date": "Sep 1, 2017 4:12:29 PM"
         });
 
-        let expected = NaiveDateTime::parse_from_str("Sep 1, 2017 4:12:29 PM", CODEBUILD_TIME_FORMAT)
-            .unwrap()
-            .and_utc();
+        let expected: Timestamp = "2017-09-01T16:12:29Z".parse().unwrap();
         let decoded: Test = serde_json::from_value(data).unwrap();
         assert_eq!(Some(expected), decoded.date);
     }

@@ -1,6 +1,7 @@
+use crate::custom_serde::rfc3339;
 #[cfg(feature = "builders")]
 use bon::Builder;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "catch-all-fields")]
 use serde_json::Value;
@@ -39,7 +40,8 @@ pub struct CodePipelineCloudWatchEvent {
     #[serde(rename = "account")]
     pub account_id: Option<String>,
     /// Time is the event's timestamp.
-    pub time: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub time: Timestamp,
     /// Region is the AWS region from which the event originated.
     #[serde(default)]
     pub region: Option<String>,

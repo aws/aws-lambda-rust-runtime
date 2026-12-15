@@ -1,7 +1,7 @@
-use chrono::{DateTime, Utc};
 use http::{Request, Response};
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
+use jiff::Timestamp;
 use lambda_runtime_api_client::body::Body;
 use serde::{Deserialize, Serialize};
 use std::{fmt, sync::Arc};
@@ -16,7 +16,7 @@ use crate::{Error, ExtensionError};
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct LambdaLog {
     /// Time when the log was generated
-    pub time: DateTime<Utc>,
+    pub time: Timestamp,
     /// Log record entry
     #[serde(flatten)]
     pub record: LambdaLogRecord,
@@ -233,17 +233,12 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{TimeDelta, TimeZone};
 
     #[test]
     fn deserialize_full() {
         let data = r#"{"time": "2020-08-20T12:31:32.123Z","type": "function", "record": "hello world"}"#;
         let expected = LambdaLog {
-            time: Utc
-                .with_ymd_and_hms(2020, 8, 20, 12, 31, 32)
-                .unwrap()
-                .checked_add_signed(TimeDelta::try_milliseconds(123).unwrap())
-                .unwrap(),
+            time: "2020-08-20T12:31:32.123Z".parse().unwrap(),
             record: LambdaLogRecord::Function("hello world".to_string()),
         };
 

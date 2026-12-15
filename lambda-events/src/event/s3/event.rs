@@ -1,12 +1,12 @@
 #[cfg(feature = "builders")]
 use bon::Builder;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "catch-all-fields")]
 use serde_json::Value;
 use std::collections::HashMap;
 
-use crate::custom_serde::deserialize_nullish;
+use crate::custom_serde::{deserialize_nullish, rfc3339};
 
 /// `S3Event` which wrap an array of `S3Event`Record
 #[non_exhaustive]
@@ -38,7 +38,8 @@ pub struct S3EventRecord {
     pub event_source: Option<String>,
     #[serde(default)]
     pub aws_region: Option<String>,
-    pub event_time: DateTime<Utc>,
+    #[serde(with = "rfc3339")]
+    pub event_time: Timestamp,
     #[serde(default)]
     pub event_name: Option<String>,
     #[serde(rename = "userIdentity")]

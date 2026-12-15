@@ -1,12 +1,12 @@
 use serde::{Deserialize, Serialize};
 use std::ops::{Deref, DerefMut};
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "jiff")]
 mod time;
 use crate::custom_serde::{deserialize_base64, serialize_base64};
 
-#[cfg(feature = "chrono")]
-#[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+#[cfg(feature = "jiff")]
+#[cfg_attr(docsrs, doc(cfg(feature = "jiff")))]
 pub use self::time::*;
 #[cfg(feature = "http")]
 mod http;
