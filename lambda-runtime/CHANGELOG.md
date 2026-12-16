@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1](https://github.com/aws/aws-lambda-rust-runtime/compare/lambda_runtime-v1.5.0...lambda_runtime-v1.5.1) - 2026-12-16
+
+### Fixed
+
+- *(lambda-runtime-api-client)* enable TCP_NODELAY on the Runtime API connection ([#1190](https://github.com/aws/aws-lambda-rust-runtime/pull/1190))
+
+### Other
+
+- fix clippy check failing ([#1204](https://github.com/aws/aws-lambda-rust-runtime/pull/1204))
+- run crate checks on every PR and give jobs unique names ([#1205](https://github.com/aws/aws-lambda-rust-runtime/pull/1205))
+
 ## [1.5.0](https://github.com/aws/aws-lambda-rust-runtime/compare/lambda_runtime-v1.4.0...lambda_runtime-v1.5.0) - 2026-09-29
 
 ### Added
