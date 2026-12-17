@@ -1,0 +1,16 @@
+{
+  "batchItemFailures": [
+    {
+      "itemIdentifier": {
+        "partition": "AWSKafkaTopic-0",
+        "offset": 100
+      }
+    },
+    {
+      "itemIdentifier": {
+        "partition": "AWSKafkaTopic-3",
+        "offset": 42
+      }
+    }
+  ]
+}
