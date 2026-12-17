@@ -125,9 +125,16 @@ pub struct KafkaBatchItemFailure {
 #[derive(Debug, Default, Clone, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KafkaItemIdentifier {
-    /// The topic-partition key from the Kafka event's `records` map.
+    /// The topic and partition of the failed record in the form `<topic>-<partition>`, for example
+    /// `my-topic-3`. This is the key the record is listed under in [`KafkaEvent::records`], or
+    /// [`KafkaRecord::topic`] and [`KafkaRecord::partition`] joined by a hyphen.
+    ///
+    /// Lambda retries the entire batch if the value doesn't match a topic-partition of the
+    /// invoked event.
     pub partition: String,
-    /// The Kafka record offset.
+    /// The original offset of the failed record, as in [`KafkaRecord::offset`].
+    ///
+    /// Lambda retries the entire batch if the offset wasn't part of the invoked event.
     pub offset: i64,
     /// Catchall to catch any additional fields that were present but not explicitly defined by this struct.
     /// Enabled with Cargo feature `catch-all-fields`.
@@ -150,6 +157,35 @@ mod test {
         let parsed: KafkaEvent = serde_json::from_slice(data).unwrap();
         let output: String = serde_json::to_string(&parsed).unwrap();
         let reparsed: KafkaEvent = serde_json::from_slice(output.as_bytes()).unwrap();
+        assert_eq!(parsed, reparsed);
+    }
+
+    #[test]
+    #[cfg(feature = "kafka")]
+    fn example_kafka_batch_response() {
+        // Follows the schema from:
+        // https://docs.aws.amazon.com/lambda/latest/dg/kafka-retry-configurations.html#kafka-partial-batch-response
+        let data = include_bytes!("../../fixtures/example-kafka-batch-response.json");
+        let parsed: KafkaEventResponse = serde_json::from_slice(data).unwrap();
+
+        let mut expected = KafkaEventResponse::default();
+        expected.set_failures([
+            KafkaItemIdentifier {
+                partition: String::from("AWSKafkaTopic-0"),
+                offset: 100,
+                ..Default::default()
+            },
+            KafkaItemIdentifier {
+                partition: String::from("AWSKafkaTopic-3"),
+                offset: 42,
+                ..Default::default()
+            },
+        ]);
+        assert_eq!(parsed, expected);
+
+        let output = serde_json::to_value(&parsed).unwrap();
+        assert_eq!(output, serde_json::from_slice::<serde_json::Value>(data).unwrap());
+        let reparsed: KafkaEventResponse = serde_json::from_value(output).unwrap();
         assert_eq!(parsed, reparsed);
     }
 
@@ -182,6 +218,11 @@ mod test {
     #[cfg(feature = "kafka")]
     fn kafka_event_response_sets_failures() {
         let mut response = KafkaEventResponse::default();
+        response.add_failure(KafkaItemIdentifier {
+            partition: String::from("some.topic-1"),
+            offset: 7,
+            ..Default::default()
+        });
         response.set_failures([
             KafkaItemIdentifier {
                 partition: String::from("some.topic-3"),
