@@ -350,15 +350,18 @@ where
             return convert_to_text(self, "utf-8");
         };
 
+        // Media types are case-insensitive (RFC 9110, section 8.3.1)
+        let lowercase_content_type = content_type.trim().to_ascii_lowercase();
+
         for prefix in TEXT_ENCODING_PREFIXES {
-            if content_type.starts_with(prefix) {
+            if lowercase_content_type.starts_with(prefix) {
                 return convert_to_text(self, content_type);
             }
         }
 
         for suffix in TEXT_ENCODING_SUFFIXES {
-            let mut parts = content_type.trim().split(';');
-            let mime_type = parts.next().unwrap_or_default();
+            let mut parts = lowercase_content_type.split(';');
+            let mime_type = parts.next().unwrap_or_default().trim();
             if mime_type.ends_with(suffix) {
                 return convert_to_text(self, content_type);
             }
@@ -764,6 +767,29 @@ foo: bar
                     .map(|h| h.to_str().expect("invalid header")),
                 Some(format)
             )
+        }
+    }
+
+    #[tokio::test]
+    async fn content_type_is_case_insensitive() {
+        let formats = [
+            "Application/JSON",
+            "TEXT/plain; charset=utf-8",
+            "application/Vnd.Foo+JSON",
+            "Application/XML",
+        ];
+
+        for format in formats {
+            let response = Response::builder()
+                .header(CONTENT_TYPE, format)
+                .body(HyperBody::from("hello".as_bytes()))
+                .expect("unable to build http::Response");
+            let response = response.into_response().await;
+
+            match response.body() {
+                Body::Text(body) => assert_eq!("hello", body),
+                _ => panic!("invalid body for {format}"),
+            }
         }
     }
 }
