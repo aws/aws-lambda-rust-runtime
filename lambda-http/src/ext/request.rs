@@ -235,6 +235,8 @@ impl RequestPayloadExt for http::Request<Body> {
             .get(http::header::CONTENT_TYPE)
             .map(|ct| match ct.to_str() {
                 Ok(content_type) => {
+                    // Media types are case-insensitive (RFC 9110, section 8.3.1).
+                    let content_type = content_type.to_ascii_lowercase();
                     if content_type.starts_with("application/x-www-form-urlencoded") {
                         return self.form_url_encoded().map_err(PayloadError::from);
                     } else if content_type.starts_with("application/json") {
@@ -347,6 +349,38 @@ mod tests {
         let request = http::Request::builder()
             .header("Content-Type", "application/json; charset=UTF-8")
             .body(Body::from(r#"{"foo":"bar", "baz": 2}"#))
+            .expect("failed to build request");
+        let payload: Option<Payload> = request.payload().unwrap_or_default();
+        assert_eq!(
+            payload,
+            Some(Payload {
+                foo: "bar".into(),
+                baz: 2
+            })
+        );
+    }
+
+    #[test]
+    fn requests_match_json_content_type_case_insensitively() {
+        let request = http::Request::builder()
+            .header("Content-Type", "Application/JSON; charset=UTF-8")
+            .body(Body::from(r#"{"foo":"bar", "baz": 2}"#))
+            .expect("failed to build request");
+        let payload: Option<Payload> = request.payload().unwrap_or_default();
+        assert_eq!(
+            payload,
+            Some(Payload {
+                foo: "bar".into(),
+                baz: 2
+            })
+        );
+    }
+
+    #[test]
+    fn requests_match_form_content_type_case_insensitively() {
+        let request = http::Request::builder()
+            .header("Content-Type", "Application/X-WWW-Form-Urlencoded")
+            .body(Body::from("foo=bar&baz=2"))
             .expect("failed to build request");
         let payload: Option<Payload> = request.payload().unwrap_or_default();
         assert_eq!(
