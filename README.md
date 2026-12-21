@@ -562,7 +562,7 @@ async fn handler(event: LambdaEvent<SqsEvent>) -> Result<SqsBatchResponse, Error
 }
 ```
 
-See the [examples directory](https://github.com/aws/aws-lambda-rust-runtime/tree/main/lambda-events/examples) for more builder pattern examples.
+See the [examples directory](https://github.com/aws/aws-lambda-rust-runtime/tree/main/lambda-events/lambda-events-examples/examples) for more builder pattern examples.
 
 ### Custom event objects
 
