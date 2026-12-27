@@ -19,6 +19,7 @@ pub use events::*;
 mod logs;
 pub use logs::*;
 mod telemetry;
+mod timed_record;
 pub use telemetry::*;
 
 /// Include several request builders to interact with the Extension API.

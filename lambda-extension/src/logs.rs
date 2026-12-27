@@ -3,23 +3,29 @@ use http::{Request, Response};
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
 use lambda_runtime_api_client::body::Body;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::{fmt, sync::Arc};
 use tokio::sync::Mutex;
 use tower::Service;
 use tracing::{error, trace};
 
-use crate::{Error, ExtensionError};
+use crate::{timed_record, Error, ExtensionError};
 
 /// Payload received from the Lambda Logs API
 /// See: <https://docs.aws.amazon.com/lambda/latest/dg/runtimes-logs-api.html#runtimes-logs-api-msg>
-#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct LambdaLog {
     /// Time when the log was generated
     pub time: DateTime<Utc>,
     /// Log record entry
-    #[serde(flatten)]
     pub record: LambdaLogRecord,
+}
+
+impl<'de> Deserialize<'de> for LambdaLog {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let (time, record) = timed_record::deserialize(deserializer)?;
+        Ok(Self { time, record })
+    }
 }
 
 /// Record in a LambdaLog entry
