@@ -1,9 +1,9 @@
 use http::{header::HeaderName, HeaderMap, HeaderValue};
 use serde::{
-    de::{self, Deserializer, Error as DeError, MapAccess, Unexpected, Visitor},
+    de::{self, Deserialize, Deserializer, Error as DeError, MapAccess, SeqAccess, Unexpected, Visitor},
     ser::{Error as SerError, SerializeMap, Serializer},
 };
-use std::{borrow::Cow, fmt};
+use std::{borrow::Cow, fmt, str};
 
 /// Serialize a http::HeaderMap into a serde str => `Vec<str>` map
 pub(crate) fn serialize_multi_value_headers<S>(headers: &HeaderMap, serializer: S) -> Result<S::Ok, S::Error>
@@ -14,7 +14,7 @@ where
     for key in headers.keys() {
         let mut map_values = Vec::new();
         for value in headers.get_all(key) {
-            map_values.push(String::from_utf8(value.as_bytes().to_vec()).map_err(S::Error::custom)?)
+            map_values.push(str::from_utf8(value.as_bytes()).map_err(S::Error::custom)?)
         }
         map.serialize_entry(key.as_str(), &map_values)?;
     }
@@ -28,8 +28,8 @@ where
 {
     let mut map = serializer.serialize_map(Some(headers.keys_len()))?;
     for key in headers.keys() {
-        let map_value = String::from_utf8(headers[key].as_bytes().to_vec()).map_err(S::Error::custom)?;
-        map.serialize_entry(key.as_str(), &map_value)?;
+        let map_value = str::from_utf8(headers[key].as_bytes()).map_err(S::Error::custom)?;
+        map.serialize_entry(key.as_str(), map_value)?;
     }
     map.end()
 }
@@ -52,12 +52,109 @@ where
     map.end()
 }
 
+/// A string that is only copied when it can't be borrowed from the input.
 #[derive(serde::Deserialize)]
-#[serde(untagged)]
+#[serde(transparent)]
+struct Str<'a>(#[serde(borrow)] Cow<'a, str>);
+
 enum OneOrMore<'a> {
     One(Cow<'a, str>),
     Strings(Vec<Cow<'a, str>>),
-    Bytes(Vec<Cow<'a, [u8]>>),
+    Bytes(Vec<Vec<u8>>),
+}
+
+// Implemented by hand because `#[serde(untagged)]` stores every value in an intermediate
+// representation, and then tries the variants one after the other.
+impl<'de> Deserialize<'de> for OneOrMore<'de> {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct OneOrMoreVisitor;
+
+        impl<'de> Visitor<'de> for OneOrMoreVisitor {
+            type Value = OneOrMore<'de>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a header value or a list of header values")
+            }
+
+            fn visit_borrowed_str<E: DeError>(self, value: &'de str) -> Result<Self::Value, E> {
+                Ok(OneOrMore::One(Cow::Borrowed(value)))
+            }
+
+            fn visit_str<E: DeError>(self, value: &str) -> Result<Self::Value, E> {
+                self.visit_string(value.to_owned())
+            }
+
+            fn visit_string<E: DeError>(self, value: String) -> Result<Self::Value, E> {
+                Ok(OneOrMore::One(Cow::Owned(value)))
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                let mut strings = Vec::new();
+                let mut bytes = Vec::new();
+                while let Some(item) = seq.next_element()? {
+                    match item {
+                        Item::Str(item) => strings.push(item),
+                        Item::Bytes(item) => bytes.push(item),
+                    }
+                }
+                match (strings.is_empty(), bytes.is_empty()) {
+                    (_, true) => Ok(OneOrMore::Strings(strings)),
+                    (true, false) => Ok(OneOrMore::Bytes(bytes)),
+                    (false, false) => Err(DeError::custom("header values mix strings and bytes")),
+                }
+            }
+        }
+
+        deserializer.deserialize_any(OneOrMoreVisitor)
+    }
+}
+
+/// An item of a list of header values.
+enum Item<'a> {
+    Str(Cow<'a, str>),
+    Bytes(Vec<u8>),
+}
+
+impl<'de> Deserialize<'de> for Item<'de> {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct ItemVisitor;
+
+        impl<'de> Visitor<'de> for ItemVisitor {
+            type Value = Item<'de>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a string or a list of bytes")
+            }
+
+            fn visit_borrowed_str<E: DeError>(self, value: &'de str) -> Result<Self::Value, E> {
+                Ok(Item::Str(Cow::Borrowed(value)))
+            }
+
+            fn visit_str<E: DeError>(self, value: &str) -> Result<Self::Value, E> {
+                self.visit_string(value.to_owned())
+            }
+
+            fn visit_string<E: DeError>(self, value: String) -> Result<Self::Value, E> {
+                Ok(Item::Str(Cow::Owned(value)))
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                let mut bytes = Vec::new();
+                while let Some(byte) = seq.next_element()? {
+                    bytes.push(byte);
+                }
+                Ok(Item::Bytes(bytes))
+            }
+        }
+
+        deserializer.deserialize_any(ItemVisitor)
+    }
 }
 
 struct HeaderMapVisitor {
@@ -111,7 +208,7 @@ impl<'de> Visitor<'de> for HeaderMapVisitor {
                 }
             }
         } else {
-            while let Some((key, val)) = access.next_entry::<Cow<'_, str>, OneOrMore<'_>>()? {
+            while let Some((Str(key), val)) = access.next_entry::<Str<'_>, OneOrMore<'_>>()? {
                 let key = HeaderName::from_bytes(key.as_bytes())
                     .map_err(|_| de::Error::invalid_value(Unexpected::Str(&key), &self))?;
                 match val {
@@ -287,5 +384,30 @@ mod tests {
             content_disposition,
             decoded.multi_value_headers.get("Content-Disposition").unwrap()
         );
+    }
+
+    #[test]
+    fn test_deserialize_header_values() {
+        #[derive(Deserialize)]
+        struct Test {
+            #[serde(deserialize_with = "deserialize_headers")]
+            headers: HeaderMap,
+        }
+        let values = |value: &str| {
+            let data = format!(r#"{{"headers": {{"a": {value}}}}}"#);
+            let decoded = serde_json::from_str::<Test>(&data)?.headers;
+            // the value can't be borrowed from a reader
+            assert_eq!(decoded, serde_json::from_reader::<_, Test>(data.as_bytes())?.headers);
+            Ok::<_, serde_json::Error>(decoded.get_all("a").iter().cloned().collect::<Vec<_>>())
+        };
+
+        assert_eq!(values(r#""x""#).unwrap(), ["x"]);
+        assert_eq!(values(r#""\u0078\"""#).unwrap(), ["x\""]);
+        assert_eq!(values(r#"["x", "\u0079"]"#).unwrap(), ["x", "y"]);
+        assert_eq!(values("[[104, 105], [106]]").unwrap(), ["hi", "j"]);
+        assert!(values("[]").unwrap().is_empty());
+        for invalid in ["null", "1", "{}", "[1]", "[[300]]", r#"["x", [104]]"#] {
+            assert!(values(invalid).is_err(), "{invalid}");
+        }
     }
 }
