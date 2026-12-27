@@ -3,20 +3,29 @@ use http::{Request, Response};
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
 use lambda_runtime_api_client::body::Body;
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Deserializer, Serialize};
 use std::{boxed::Box, fmt, sync::Arc};
 use tokio::sync::Mutex;
 use tower::Service;
 use tracing::{error, trace};
 
+use crate::timed_record;
+
 /// Payload received from the Telemetry API
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct LambdaTelemetry<L = String> {
     /// Time when the telemetry was generated
     pub time: DateTime<Utc>,
     /// Telemetry record entry
     #[serde(flatten)]
     pub record: LambdaTelemetryRecord<L>,
+}
+
+impl<'de, L: Deserialize<'de>> Deserialize<'de> for LambdaTelemetry<L> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let (time, record) = timed_record::deserialize(deserializer)?;
+        Ok(Self { time, record })
+    }
 }
 
 /// Record in a LambdaTelemetry entry
