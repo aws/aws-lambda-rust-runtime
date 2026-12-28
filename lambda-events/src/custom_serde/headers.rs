@@ -288,4 +288,68 @@ mod tests {
             decoded.multi_value_headers.get("Content-Disposition").unwrap()
         );
     }
+
+    #[test]
+    fn test_deserialize_utf8_multi_value_headers() {
+        #[derive(Deserialize)]
+        struct Test {
+            #[serde(deserialize_with = "deserialize_headers", default)]
+            pub multi_value_headers: HeaderMap,
+        }
+
+        let data = serde_json::json!({
+            "multi_value_headers": {
+                "X-Greeting": ["Grüße", "こんにちは"]
+            }
+        });
+        let decoded: Test = serde_json::from_value(data).unwrap();
+        let values: Vec<_> = decoded
+            .multi_value_headers
+            .get_all("X-Greeting")
+            .iter()
+            .map(HeaderValue::as_bytes)
+            .collect();
+        assert_eq!(vec!["Grüße".as_bytes(), "こんにちは".as_bytes()], values);
+    }
+
+    #[test]
+    #[cfg(feature = "vpc_lattice")]
+    fn test_deserialize_utf8_comma_separated_headers() {
+        #[derive(Deserialize)]
+        struct Test {
+            #[serde(deserialize_with = "deserialize_comma_separated_headers", default)]
+            pub headers: HeaderMap,
+        }
+
+        let data = serde_json::json!({
+            "headers": {
+                "X-Greeting": "Grüße, こんにちは"
+            }
+        });
+        let decoded: Test = serde_json::from_value(data).unwrap();
+        let values: Vec<_> = decoded
+            .headers
+            .get_all("X-Greeting")
+            .iter()
+            .map(HeaderValue::as_bytes)
+            .collect();
+        assert_eq!(vec!["Grüße".as_bytes(), "こんにちは".as_bytes()], values);
+    }
+
+    #[test]
+    fn test_deserialize_rejects_control_characters_in_header_values() {
+        #[derive(Debug, Deserialize)]
+        struct Test {
+            #[serde(deserialize_with = "deserialize_headers", default)]
+            #[allow(dead_code)]
+            pub headers: HeaderMap,
+        }
+
+        let data = serde_json::json!({
+            "headers": {
+                "X-Bad": "line\nbreak"
+            }
+        });
+        serde_json::from_value::<Test>(data).unwrap_err();
+    }
 }
