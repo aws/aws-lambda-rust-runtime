@@ -557,14 +557,25 @@ fn build_request_uri(
     if let Some((mv, sv)) = queries {
         if !mv.is_empty() {
             url.push('?');
-            url.push_str(&mv.to_query_string());
+            url.push_str(&to_deterministic_query_string(mv));
         } else if !sv.is_empty() {
             url.push('?');
-            url.push_str(&sv.to_query_string());
+            url.push_str(&to_deterministic_query_string(sv));
         }
     }
 
     url
+}
+
+fn to_deterministic_query_string(map: &QueryMap) -> String {
+    let mut pairs: Vec<(&str, &str)> = map.iter().collect();
+    pairs.sort_by(|(a, _), (b, _)| a.cmp(b));
+
+    let mut ser = url::form_urlencoded::Serializer::new(String::new());
+    for (key, value) in pairs {
+        ser.append_pair(key, value);
+    }
+    ser.finish()
 }
 
 #[cfg(test)]
@@ -1079,6 +1090,34 @@ mod tests {
     fn parse_paths_with_spaces() {
         let url = build_request_uri("/path with spaces/and multiple segments", &HeaderMap::new(), None, None);
         assert_eq!("/path%20with%20spaces/and%20multiple%20segments", url);
+    }
+
+    #[test]
+    #[cfg(feature = "alb")]
+    fn alb_query_string_order_is_deterministic() {
+        let event = r#"{
+            "requestContext": {
+                "elb": {
+                    "targetGroupArn": "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/tg/0123456789abcdef"
+                }
+            },
+            "httpMethod": "GET",
+            "path": "/add",
+            "queryStringParameters": { "parent_id": "1", "type": "leader_employee", "a": "1", "b": "2" },
+            "multiValueQueryStringParameters": { "parent_id": ["1"], "type": ["leader_employee"], "a": ["2", "1"], "b": ["2"] },
+            "headers": { "host": "example.com", "x-forwarded-proto": "https" },
+            "multiValueHeaders": { "host": ["example.com"], "x-forwarded-proto": ["https"] },
+            "body": "",
+            "isBase64Encoded": false
+        }"#;
+
+        for _ in 0..50 {
+            let req = from_str(event).expect("failed to parse ALB request");
+            assert_eq!(
+                Some("a=2&a=1&b=2&parent_id=1&type=leader_employee"),
+                req.uri().query()
+            );
+        }
     }
 
     #[test]
