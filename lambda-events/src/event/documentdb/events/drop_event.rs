@@ -11,13 +11,13 @@ use serde_json::Value;
 #[serde(rename_all = "camelCase")]
 pub struct ChangeDropEvent {
     #[serde(rename = "_id")]
-    id: DocumentId,
+    pub id: DocumentId,
     #[serde(default)]
-    cluster_time: Option<Timestamp>,
+    pub cluster_time: Option<Timestamp>,
     #[serde(default)]
     #[serde(rename = "lsid")]
-    ls_id: Option<AnyDocument>,
-    ns: DatabaseCollection,
+    pub ls_id: Option<AnyDocument>,
+    pub ns: DatabaseCollection,
     // operation_type: String,
     #[serde(default)]
     txn_number: Option<String>,

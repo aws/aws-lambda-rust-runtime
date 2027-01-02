@@ -12,9 +12,9 @@ use super::commom_types::{DocumentId, Timestamp};
 #[serde(rename_all = "camelCase")]
 pub struct ChangeInvalidateEvent {
     #[serde(rename = "_id")]
-    id: DocumentId,
+    pub id: DocumentId,
     #[serde(default)]
-    cluster_time: Option<Timestamp>,
+    pub cluster_time: Option<Timestamp>,
     // operation_type: String,
     /// Catchall to catch any additional fields that were present but not explicitly defined by this struct.
     /// Enabled with Cargo feature `catch-all-fields`.
