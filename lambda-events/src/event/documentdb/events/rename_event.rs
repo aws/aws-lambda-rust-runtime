@@ -12,18 +12,18 @@ use super::commom_types::{AnyDocument, DatabaseCollection, DocumentId, Timestamp
 #[serde(rename_all = "camelCase")]
 pub struct ChangeRenameEvent {
     #[serde(rename = "_id")]
-    id: DocumentId,
+    pub id: DocumentId,
     #[serde(default)]
-    cluster_time: Option<Timestamp>,
+    pub cluster_time: Option<Timestamp>,
 
     #[serde(default)]
     #[serde(rename = "lsid")]
-    ls_id: Option<AnyDocument>,
-    ns: DatabaseCollection,
+    pub ls_id: Option<AnyDocument>,
+    pub ns: DatabaseCollection,
     //operation_type: String,
     #[serde(default)]
     txn_number: Option<String>,
-    to: DatabaseCollection,
+    pub to: DatabaseCollection,
     /// Catchall to catch any additional fields that were present but not explicitly defined by this struct.
     /// Enabled with Cargo feature `catch-all-fields`.
     /// If `catch-all-fields` is disabled, any additional fields that are present will be ignored.
